@@ -1,0 +1,6 @@
+{
+  "name": "R.LAND – Udhaar & Loan Ledger",
+  "description": "Secure bilingual English/Hindi Udhaar & Loan business ledger with cloud sync, party management, PDF/WhatsApp receipts, backups, and Business Deep Research.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

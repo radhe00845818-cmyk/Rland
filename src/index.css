@@ -1,0 +1,166 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --rl-navy: #10243a;
+  --rl-steel: #24415d;
+  --rl-gold: #f2c230;
+  --rl-gold-deep: #f2b705;
+  --rl-bg: #f4f6f9;
+  --rl-card: #ffffff;
+  --rl-ink: #10243a;
+  --rl-mut: #5b6b7d;
+  --rl-line: #e1e6ec;
+  --rl-soft: #eaeff4;
+  --rl-acc: #24415d;
+  --rl-ok: #1e7f5c;
+  --rl-okb: #e3f3ec;
+  --rl-wn: #9a6414;
+  --rl-wnb: #fbf0da;
+  --rl-er: #b03a3a;
+  --rl-erb: #fbe6e6;
+  color-scheme: light;
+}
+
+.dark {
+  --rl-bg: #0a1522;
+  --rl-card: #12263a;
+  --rl-ink: #e8edf3;
+  --rl-mut: #9daec0;
+  --rl-line: #223b54;
+  --rl-soft: #18304a;
+  --rl-acc: #8fb3d9;
+  --rl-ok: #5fd0a0;
+  --rl-okb: #12352b;
+  --rl-wn: #e7b45c;
+  --rl-wnb: #3a2e14;
+  --rl-er: #f08a8a;
+  --rl-erb: #3c1d1f;
+  color-scheme: dark;
+}
+
+html {
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+
+body {
+  margin: 0;
+  background-color: var(--rl-bg);
+  color: var(--rl-ink);
+  font-family: "Manrope", "Noto Sans Devanagari", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rl-acc);
+  outline-offset: 2px;
+}
+
+.rl-card {
+  background-color: var(--rl-card);
+  border: 1px solid var(--rl-line);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16, 36, 58, 0.05), 0 8px 22px rgba(16, 36, 58, 0.05);
+}
+
+.rl-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--rl-line);
+  border-radius: 10px;
+  background-color: var(--rl-card);
+  color: var(--rl-ink);
+  font: inherit;
+  min-height: 42px;
+  transition: border-color 150ms ease;
+}
+
+.rl-input:focus {
+  border-color: var(--rl-acc);
+  outline: none;
+}
+
+.rl-input[aria-invalid="true"] {
+  border-color: var(--rl-er);
+}
+
+/* Responsive mobile card table layout matching original R.LAND */
+@media (max-width: 900px) {
+  .rl-ledger-table {
+    min-width: 0 !important;
+  }
+  .rl-ledger-table thead {
+    display: none;
+  }
+  .rl-ledger-table tbody,
+  .rl-ledger-table tr {
+    display: block;
+  }
+  .rl-ledger-table tr {
+    border: 1px solid var(--rl-line);
+    border-radius: 12px;
+    padding: 4px 14px;
+    margin-bottom: 10px;
+  }
+  .rl-ledger-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    padding: 9px 0;
+    text-align: right;
+    border-bottom: 1px solid var(--rl-line);
+  }
+  .rl-ledger-table td:last-child {
+    border-bottom: 0;
+  }
+  .rl-ledger-table td::before {
+    content: attr(data-label);
+    color: var(--rl-mut);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+    flex: none;
+  }
+  .rl-ledger-table td.rl-empty-cell {
+    display: none;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #10243a !important;
+  }
+  .rl-no-print {
+    display: none !important;
+  }
+  .rl-print-overlay {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+  .rl-print-dialog {
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: 0 !important;
+  }
+  .rl-receipt-header,
+  .rl-receipt-amount {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner root document for a signed-in R.LAND business ledger user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "Party": {
+      "title": "Party",
+      "description": "Individual or business/firm udhaar party (active or soft-removed).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["individual", "business"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "firm": { "type": "string", "maxLength": 100 },
+        "mobile": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[6-9][0-9]{9}$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "gstin": { "type": "string", "maxLength": 15 },
+        "address": { "type": "string", "maxLength": 250 },
+        "balance": { "type": "number" },
+        "added": { "type": "string", "maxLength": 40 },
+        "updated": { "type": "string", "maxLength": 40 },
+        "removed": { "type": "boolean" },
+        "removedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "type", "name", "firm", "mobile", "email", "gstin", "address", "balance", "added", "updated", "removed", "removedAt", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable udhaar given or money received ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["udhaar", "payment"] },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "mode": { "type": "string", "enum": ["", "Cash", "UPI", "Bank transfer", "Cheque"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "no": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "ts": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "pid", "kind", "amount", "date", "mode", "note", "no", "ts", "createdAt"]
+    },
+    "ReminderContact": {
+      "title": "ReminderContact",
+      "description": "Customer or team contact configured for WhatsApp reminders and receipt sharing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "mobile": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[6-9][0-9]{9}$" },
+        "kind": { "type": "string", "enum": ["customer", "team"] },
+        "sel": { "type": "boolean" },
+        "optin": { "type": "boolean" },
+        "optinAt": { "type": "string", "maxLength": 40 },
+        "optoutAt": { "type": "string", "maxLength": 40 },
+        "pid": { "type": "string", "maxLength": 128 },
+        "added": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "mobile", "kind", "sel", "optin", "optinAt", "optoutAt", "pid", "added", "createdAt", "updatedAt"]
+    },
+    "ReminderSchedule": {
+      "title": "ReminderSchedule",
+      "description": "Scheduled balance reminder rule tied to a party and selected contacts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cids": { "type": "array" },
+        "at": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "tpl": { "type": "string", "enum": ["balance_reminder"] },
+        "enabled": { "type": "boolean" },
+        "state": { "type": "string", "enum": ["scheduled", "fired", "stopped"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "firedAt": { "type": "string", "maxLength": 40 },
+        "created": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "pid", "cids", "at", "tpl", "enabled", "state", "note", "firedAt", "created", "createdAt", "updatedAt"]
+    },
+    "ReminderMessage": {
+      "title": "ReminderMessage",
+      "description": "Immutable log entry for manual WhatsApp shares, queued reminders, or blocked messages.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["instant", "scheduled", "manual"] },
+        "cid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mobile": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[6-9][0-9]{9}$" },
+        "tpl": { "type": "string", "maxLength": 64 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["queued", "blocked", "opened", "sent", "delivered", "read", "failed", "not_sent"] },
+        "reason": { "type": "string", "maxLength": 120 },
+        "tx": { "type": "string", "maxLength": 128 },
+        "rid": { "type": "string", "maxLength": 128 },
+        "ts": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "mode", "cid", "name", "mobile", "tpl", "text", "status", "reason", "tx", "rid", "ts", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user WhatsApp preferences, default team recipients, and backup timestamps.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instGive": { "type": "boolean" },
+        "instReceive": { "type": "boolean" },
+        "tplUdhaarGiven": { "type": "boolean" },
+        "tplPaymentReceived": { "type": "boolean" },
+        "tplBalanceReminder": { "type": "boolean" },
+        "team": { "type": "array" },
+        "lastJsonBackup": { "type": "string", "maxLength": 40 },
+        "lastCsvExport": { "type": "string", "maxLength": 40 },
+        "lastJsonParties": { "type": "number" },
+        "lastJsonTxns": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "instGive", "instReceive", "tplUdhaarGiven", "tplPaymentReceived", "tplBalanceReminder", "team", "lastJsonBackup", "lastCsvExport", "lastJsonParties", "lastJsonTxns", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Root account document for each authenticated R.LAND business owner."
+    },
+    "/users/{userId}/parties/{partyId}": {
+      "schema": { "$ref": "#/entities/Party" },
+      "description": "Active and soft-removed udhaar parties belonging to the user."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Immutable udhaar given and payment received ledger entries."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/ReminderContact" },
+      "description": "Customer and team contacts for WhatsApp reminders and receipt sharing."
+    },
+    "/users/{userId}/schedules/{ruleId}": {
+      "schema": { "$ref": "#/entities/ReminderSchedule" },
+      "description": "Scheduled balance reminder rules."
+    },
+    "/users/{userId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ReminderMessage" },
+      "description": "Audit log of manual WhatsApp shares and queued/blocked reminder messages."
+    },
+    "/users/{userId}/meta/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User-scoped settings document (docId == 'settings') storing WhatsApp config, default team recipients, and backup timestamps."
+    }
+  }
+}

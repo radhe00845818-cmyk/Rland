@@ -1,0 +1,482 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasUserRoot(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function hasParty(userId, partyId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/parties/$(partyId));
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParty(data, userId, partyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'type', 'name', 'firm', 'mobile', 'email',
+          'gstin', 'address', 'balance', 'added', 'updated',
+          'removed', 'removedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'type', 'name', 'firm', 'mobile', 'email',
+          'gstin', 'address', 'balance', 'added', 'updated',
+          'removed', 'removedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == partyId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.type in ['individual', 'business']
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.firm is string && data.firm.size() <= 100
+        && (data.type == 'individual' || data.firm.size() >= 2)
+        && data.mobile is string && data.mobile.size() == 10 && data.mobile.matches('^[6-9][0-9]{9}$')
+        && data.email is string && data.email.size() <= 254
+        && data.gstin is string && (data.gstin.size() == 0 || data.gstin.size() == 15)
+        && data.address is string && data.address.size() <= 250
+        && data.balance is number && data.balance >= 0 && data.balance <= 100000000
+        && data.added is string && data.added.size() <= 40
+        && data.updated is string && data.updated.size() <= 40
+        && data.removed is bool
+        && data.removedAt is string && data.removedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, txId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'pid', 'kind', 'amount', 'date',
+          'mode', 'note', 'no', 'ts', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'pid', 'kind', 'amount', 'date',
+          'mode', 'note', 'no', 'ts', 'createdAt'
+        ])
+        && data.id == txId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.pid)
+        && data.kind in ['udhaar', 'payment']
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.mode in ['', 'Cash', 'UPI', 'Bank transfer', 'Cheque']
+        && data.note is string && data.note.size() <= 200
+        && data.no is string && data.no.size() >= 1 && data.no.size() <= 24
+        && data.ts is number && data.ts >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContact(data, userId, contactId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'mobile', 'kind', 'sel',
+          'optin', 'optinAt', 'optoutAt', 'pid', 'added',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'mobile', 'kind', 'sel',
+          'optin', 'optinAt', 'optoutAt', 'pid', 'added',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == contactId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.mobile is string && data.mobile.size() == 10 && data.mobile.matches('^[6-9][0-9]{9}$')
+        && data.kind in ['customer', 'team']
+        && data.sel is bool
+        && data.optin is bool
+        && data.optinAt is string && data.optinAt.size() <= 40
+        && data.optoutAt is string && data.optoutAt.size() <= 40
+        && data.pid is string && data.pid.size() <= 128
+        && data.added is string && data.added.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchedule(data, userId, ruleId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'pid', 'cids', 'at', 'tpl',
+          'enabled', 'state', 'note', 'firedAt', 'created',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'pid', 'cids', 'at', 'tpl',
+          'enabled', 'state', 'note', 'firedAt', 'created',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == ruleId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.pid)
+        && data.cids is list && data.cids.size() >= 1 && data.cids.size() <= 50 && data.cids[0] is string
+        && data.at is string && data.at.size() >= 1 && data.at.size() <= 40
+        && data.tpl == 'balance_reminder'
+        && data.enabled is bool
+        && data.state in ['scheduled', 'fired', 'stopped']
+        && data.note is string && data.note.size() <= 200
+        && data.firedAt is string && data.firedAt.size() <= 40
+        && data.created is string && data.created.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId, msgId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'mode', 'cid', 'name', 'mobile',
+          'tpl', 'text', 'status', 'reason', 'tx', 'rid', 'ts', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'mode', 'cid', 'name', 'mobile',
+          'tpl', 'text', 'status', 'reason', 'tx', 'rid', 'ts', 'createdAt'
+        ])
+        && data.id == msgId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.mode in ['instant', 'scheduled', 'manual']
+        && data.cid is string && data.cid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.mobile is string && data.mobile.size() == 10 && data.mobile.matches('^[6-9][0-9]{9}$')
+        && data.tpl is string && data.tpl.size() <= 64
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.status in ['queued', 'blocked', 'opened', 'sent', 'delivered', 'read', 'failed', 'not_sent']
+        && data.reason is string && data.reason.size() <= 120
+        && data.tx is string && data.tx.size() <= 128
+        && data.rid is string && data.rid.size() <= 128
+        && data.ts is number && data.ts >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'instGive', 'instReceive',
+          'tplUdhaarGiven', 'tplPaymentReceived', 'tplBalanceReminder',
+          'team', 'lastJsonBackup', 'lastCsvExport',
+          'lastJsonParties', 'lastJsonTxns', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'instGive', 'instReceive',
+          'tplUdhaarGiven', 'tplPaymentReceived', 'tplBalanceReminder',
+          'team', 'lastJsonBackup', 'lastCsvExport',
+          'lastJsonParties', 'lastJsonTxns', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.instGive is bool
+        && data.instReceive is bool
+        && data.tplUdhaarGiven is bool
+        && data.tplPaymentReceived is bool
+        && data.tplBalanceReminder is bool
+        && data.team is list && data.team.size() <= 50 && (data.team.size() == 0 || data.team[0] is string)
+        && data.lastJsonBackup is string && data.lastJsonBackup.size() <= 40
+        && data.lastCsvExport is string && data.lastCsvExport.size() <= 40
+        && data.lastJsonParties is number && data.lastJsonParties >= 0
+        && data.lastJsonTxns is number && data.lastJsonTxns >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Root Document (PII Isolated to Owner Only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // 2. Parties Subcollection
+      match /parties/{partyId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(partyId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(partyId)
+          && isValidParty(incoming(), userId, partyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasUserRoot(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(partyId)
+          && isValidParty(incoming(), userId, partyId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().type == existing().type
+          && incoming().balance == existing().balance
+          && incoming().added == existing().added
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit party contact/business details
+            (existing().removed == false && incoming().removed == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'firm', 'mobile', 'email', 'gstin', 'address', 'updated', 'updatedAt']))
+            ||
+            // Action: Soft-remove party
+            (existing().removed == false && incoming().removed == true
+              && incoming().diff(existing()).affectedKeys().hasOnly(['removed', 'removedAt', 'updated', 'updatedAt']))
+            ||
+            // Action: Restore soft-removed party
+            (existing().removed == true && incoming().removed == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['removed', 'removedAt', 'updated', 'updatedAt']))
+          )
+          && hasUserRoot(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(partyId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+      }
+
+      // 3. Transactions Subcollection (Audit-Immutable)
+      match /transactions/{txId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(txId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().createdAt == request.time
+          && hasUserRoot(userId)
+          && hasParty(userId, incoming().pid);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(txId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+      }
+
+      // 4. Reminder Contacts Subcollection
+      match /contacts/{contactId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(contactId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(contactId)
+          && isValidContact(incoming(), userId, contactId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasUserRoot(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(contactId)
+          && isValidContact(incoming(), userId, contactId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().added == existing().added
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Toggle reminder selection
+            incoming().diff(existing()).affectedKeys().hasOnly(['sel', 'updatedAt'])
+            ||
+            // Action: Toggle WhatsApp opt-in consent
+            incoming().diff(existing()).affectedKeys().hasOnly(['optin', 'optinAt', 'optoutAt', 'updatedAt'])
+            ||
+            // Action: Sync linked party name or mobile
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'updatedAt'])
+          )
+          && hasUserRoot(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(contactId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+      }
+
+      // 5. Reminder Schedules Subcollection (Terminal State Locked)
+      match /schedules/{ruleId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(ruleId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(ruleId)
+          && isValidSchedule(incoming(), userId, ruleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasUserRoot(userId)
+          && hasParty(userId, incoming().pid);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(ruleId)
+          && isValidSchedule(incoming(), userId, ruleId)
+          && existing().ownerId == request.auth.uid
+          && existing().state == 'scheduled'
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().pid == existing().pid
+          && incoming().created == existing().created
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Toggle schedule enabled while still scheduled
+            (incoming().state == 'scheduled'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']))
+            ||
+            // Action: Transition scheduled -> fired
+            (incoming().state == 'fired'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['state', 'firedAt', 'note', 'updatedAt']))
+            ||
+            // Action: Transition scheduled -> stopped (balance zero or party removed)
+            (incoming().state == 'stopped' && incoming().enabled == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['state', 'enabled', 'note', 'updatedAt']))
+          )
+          && hasUserRoot(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(ruleId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+      }
+
+      // 6. Reminder Message Log Subcollection (Audit-Immutable)
+      match /messages/{msgId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(msgId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(msgId)
+          && isValidMessage(incoming(), userId, msgId)
+          && incoming().createdAt == request.time
+          && hasUserRoot(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(msgId)
+          && existing().ownerId == request.auth.uid
+          && hasUserRoot(userId);
+      }
+
+      // 7. User Settings & Backup Metadata
+      match /meta/{docId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'settings'
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && hasUserRoot(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'settings'
+          && isValidSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasUserRoot(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'settings'
+          && isValidSettings(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update WhatsApp preferences or default team
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'instGive', 'instReceive', 'tplUdhaarGiven',
+              'tplPaymentReceived', 'tplBalanceReminder', 'team', 'updatedAt'
+            ])
+            ||
+            // Action: Update backup/export timestamps
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastJsonBackup', 'lastCsvExport', 'lastJsonParties', 'lastJsonTxns', 'updatedAt'
+            ])
+            ||
+            // Action: Full backup restore of settings
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'instGive', 'instReceive', 'tplUdhaarGiven',
+              'tplPaymentReceived', 'tplBalanceReminder', 'team',
+              'lastJsonBackup', 'lastCsvExport', 'lastJsonParties', 'lastJsonTxns', 'updatedAt'
+            ])
+          )
+          && hasUserRoot(userId);
+        allow delete: if false;
+      }
+    }
+  }
+}
